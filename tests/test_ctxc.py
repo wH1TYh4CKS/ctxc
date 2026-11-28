@@ -20,13 +20,30 @@ def main() -> None:
 '''
 
 
+PY_TOML = r'''[ctxc]
+[ctxc.langs.py]
+detect = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"]
+exts = [".py", ".pyi"]
+lsp = [["pyright-langserver", "--stdio"]]
+lsp_id = "python"
+lsp_twice = true
+check = ["pyright", "{changed}"]
+error = ' - error: '
+decl = '\bdef\s+{name}\b|^\s*class\s+{name}\b|^{name}\s*='
+false = "False"
+'''
+
+
 def git(root, *a):
     subprocess.run(["git", *a], cwd=root, check=True, capture_output=True)
 
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
+    import config
     monkeypatch.setenv("HOME", str(tmp_path / "home"))       # cache under tmp, not the real ~/.cache
+    (tmp_path / "ctxc.toml").write_text(PY_TOML)             # own language table: no dependence on the user's spaces.toml
+    monkeypatch.setattr(config, "SPACES_TOML", tmp_path / "ctxc.toml")
     root = tmp_path / "proj"; root.mkdir()
     (root / "pyproject.toml").write_text("[project]\nname = 'p'\n")
     (root / "lib.py").write_text(LIB); (root / "app.py").write_text(APP)
@@ -125,3 +142,9 @@ def test_indent_gate_allows_wrapping_in_new_block():
     assert case(["    if x == y:", "        return True"]) == ["f.py:10", "f.py:11"]              # dedent: still flagged
     assert case(["            if x == y:", "                return True"]) == ["f.py:10", "f.py:11"]  # deeper, no new opener
     assert case(["        if x == y:", "                return True"]) == ["f.py:11"]
+
+
+def test_load_toml_without_spaces_toml(tmp_path, monkeypatch):
+    import config
+    monkeypatch.setattr(config, "SPACES_TOML", tmp_path / "missing.toml")
+    assert config.load_toml() == {}

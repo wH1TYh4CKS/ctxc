@@ -38,6 +38,7 @@ class Repo:
 
 
 def load_toml() -> dict:
+    if not SPACES_TOML.exists(): return {}
     return tomllib.load(open(SPACES_TOML, "rb")).get("ctxc", {})
 
 
