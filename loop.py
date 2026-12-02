@@ -34,7 +34,8 @@ def apply(repo: Repo, reply: str) -> list:
     problems, blocks = [], BLOCK.findall(reply)
     if not blocks and not ACK.search(reply): return ["no edit blocks found in the reply"]
     for f, line, search, repl in blocks:
-        p = repo.root / f.strip("`")
+        p = (repo.root / f.strip("`")).resolve()
+        if not p.is_relative_to(repo.root.resolve()): problems.append(f"{f}: path is outside the repo"); continue
         if not p.is_file(): problems.append(f"{f}: no such file"); continue
         src = p.read_text()
         if re.match(r"^\s*\d+\| ", search): search = re.sub(r"^\s*\d+\| ", "", search, flags=re.M)

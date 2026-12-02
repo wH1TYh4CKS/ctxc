@@ -148,3 +148,22 @@ def test_load_toml_without_spaces_toml(tmp_path, monkeypatch):
     import config
     monkeypatch.setattr(config, "SPACES_TOML", tmp_path / "missing.toml")
     assert config.load_toml() == {}
+
+
+def _edit_block(path: str) -> str:
+    return f"FILE: {path}\n<<<<<<< SEARCH\nold\n=======\nnew\n>>>>>>> REPLACE"
+
+
+@pytest.mark.parametrize("kind", ["parent", "absolute"])
+def test_apply_refuses_paths_outside_repo(tmp_path, kind):
+    import loop
+    from config import Repo
+    root = tmp_path / "repo"; root.mkdir()
+    for cmd in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init"]):
+        subprocess.run(["git", *cmd], cwd=root, check=True)
+    outside = tmp_path / "outside.txt"; outside.write_text("old")
+    target = "../outside.txt" if kind == "parent" else str(outside)
+    r = Repo(root=root, push=False, branch_prefix="", pack_budget=0, tool_cap=0, cache=tmp_path)
+    problems = loop.apply(r, _edit_block(target))
+    assert outside.read_text() == "old"
+    assert problems and "outside the repo" in problems[0]
