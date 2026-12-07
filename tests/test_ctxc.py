@@ -167,3 +167,13 @@ def test_apply_refuses_paths_outside_repo(tmp_path, kind):
     problems = loop.apply(r, _edit_block(target))
     assert outside.read_text() == "old"
     assert problems and "outside the repo" in problems[0]
+
+
+@pytest.mark.parametrize("name", ["my file.py", "café.py"])
+def test_changed_files_keeps_spaces_and_non_ascii_names(repo, name):
+    import state
+    from config import Repo
+    (repo / name).write_text("x = 1\n")                      # untracked
+    (repo / "lib.py").write_text(LIB + "y = 2\n")            # tracked, modified
+    r = Repo(root=repo, push=False, branch_prefix="", pack_budget=0, tool_cap=0, cache=repo.parent)
+    assert state.changed_files(r) == sorted([name, "lib.py"])

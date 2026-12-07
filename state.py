@@ -16,9 +16,9 @@ def head(repo: Repo) -> str:
 
 
 def changed_files(repo: Repo) -> list:
-    tracked = git(repo, "diff", "--name-only", "HEAD").split()
-    new = git(repo, "ls-files", "--others", "--exclude-standard").split()
-    return sorted(set(tracked) | set(new))
+    tracked = git(repo, "diff", "--name-only", "-z", "HEAD").split("\0")
+    new = git(repo, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
+    return sorted((set(tracked) | set(new)) - {""})
 
 
 def diff_hash(repo: Repo) -> str:
